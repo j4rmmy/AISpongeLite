@@ -166,25 +166,17 @@ class OG(GroupCog, name="og", description="Generate episodes, TTS, and chats bas
                 length_prompt = "ten"
 
             # Generate the script
-            script = await write(f"Write a script for a SpongeBob episode about a topic. Only respond with a two-word, SpongeBob-style title using the format: \"title: <title>\" followed by around {length_prompt} lines of character dialogue using the format: \"<character>: <dialogue>\". The topic is: \"{topic}\".{song_prompt}", False)
+            script = await write(f"Write a script for a SpongeBob episode about a topic. Only respond with around {length_prompt} lines of character dialogue using the format: \"<character>: <dialogue>\". The topic is: \"{topic}\".{song_prompt}", False)
 
             # Clean the script
             lines = script.replace("\n\n", "\n").replace(":\n", ": ").strip().split("\n")
-
-            # Get the episode title
-            line_parts = lines.pop(0).split(":", 1)
-            title_formatted = "No Title"
-            if len(line_parts) == 2 and "title" in line_parts[0].casefold():
-                title = line_parts[1].strip()[:char_limit_max].strip()
-                if title:
-                    title_formatted = title
 
             # Keep track of current line and the total number of lines
             line_index = 1
             line_count = len(lines)
 
             # Create the embed for the output
-            embed_output = Embed(title=escape_markdown(title_formatted), color=0x57f3ff)
+            embed_output = Embed(title="A FEW MOMENTS LATER", color=0x57f3ff)
 
             # Variables used for generation data
             combined = AudioSegment.empty()
@@ -324,8 +316,7 @@ class OG(GroupCog, name="og", description="Generate episodes, TTS, and chats bas
             # Export the episode and send it
             with BytesIO() as output:
                 combined.export(output, "mp3", bitrate=bitrate)
-                await interaction.edit_original_response(embed=embed_output, attachments=[
-                    File(output, title_formatted.replace("/", "\\").replace("\n", " ") + ".mp3")])
+                await interaction.edit_original_response(embed=embed_output, attachments=[File(output, "OG Episode.mp3")])
 
         # Generation failed
         except Exception as exception:
