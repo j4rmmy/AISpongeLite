@@ -58,6 +58,7 @@ cutoff_filter = 500
 
 # Music audio segments
 music_closing_theme = AudioSegment.from_wav("audio/music/closing_theme.wav")[:-3000]
+music_closing_theme = music_closing_theme.apply_gain(gain_music - music_closing_theme.dBFS)
 
 # SFX audio segments
 sfx_random = {
@@ -304,10 +305,9 @@ class OG(GroupCog, name="og", description="Generate episodes, TTS, and chats bas
             combined = transition.append(silence_intro).append(combined, 0)
 
             # Add music to the episode
-            music = music_closing_theme.apply_gain(gain_music - music_closing_theme.dBFS)
-            music_loop = music[randrange(len(music)):]
+            music_loop = music_closing_theme[randrange(len(music_closing_theme)):]
             while len(music_loop) < len(combined):
-                music_loop = music_loop.append(music, 0)
+                music_loop = music_loop.append(music_closing_theme, 0)
             combined = combined.overlay(music_loop)
 
             # Apply audio filter to episode
