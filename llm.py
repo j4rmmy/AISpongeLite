@@ -19,9 +19,9 @@ async def write(prompt: str, high_temp):
 
     # Get response to prompt
     response = await openrouter.chat.send_async(
-        model="sao10k/l3-lunaris-8b",
+        model="google/gemini-2.5-flash-lite",
         max_tokens=700,
-        temperature=(1.3 if high_temp else 1),
+        temperature=(2 if high_temp else 1),
         messages=[
             {
                 "role": "user",
