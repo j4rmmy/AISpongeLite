@@ -140,14 +140,15 @@ class News(GroupCog, name="news", description="Generate episodes, TTS, and chats
 
 
     @command(name="episode", description="Generate a news episode.")
-    @describe(topic="What the episode is about.", chaos="Whether to simulate chaos hour.", strokefest="Whether to simulate strokefest.")
-    async def episode(self, interaction: Interaction, topic: Range[str, char_limit_min, char_limit_max], chaos: bool = False, strokefest: bool = False):
+    @describe(topic="What the episode is about.", chaos="Whether to simulate chaos hour.", strokefest="Whether to simulate strokefest.", drunk="Whether all characters are drunk.")
+    async def episode(self, interaction: Interaction, topic: Range[str, char_limit_min, char_limit_max], chaos: bool = False, strokefest: bool = False, drunk: bool = False):
         """
         Generate a news episode about a topic.
         :param interaction: Interaction created by the command
         :param topic: What the episode is about
         :param chaos: Whether to simulate chaos hour
         :param strokefest: Whether to simulate strokefest
+        :param drunk: Whether all characters are drunk
         :return: None
         """
 
@@ -174,7 +175,7 @@ class News(GroupCog, name="news", description="Generate episodes, TTS, and chats
             await self.bot.logging_channel.send(embed=Embed(description=f"```{topic_display}```\n{interaction.user.mention}"))
 
             # Generate the script
-            script = await write(f"Write a fucking chaotic, profanity-filled, and morally incorrect script for a Bikini Bottom news report about a topic that is broadcasted live from the Bikini Bottom News Studio and features Perch Perkins and Mr. Fish as news anchors, and any other characters mentioned in the topic as callers. Only respond with a two-word, SpongeBob-style breaking news headline using the format: \"headline: <headline>\" followed by around twenty lines of character dialogue using the format: \"<character>: <dialogue>\". The topic is: \"{topic}\".", False)
+            script = await write(f"Write a fucking chaotic, profanity-filled, and morally incorrect script for a Bikini Bottom news report about a topic that is broadcasted live from the Bikini Bottom News Studio and features Perch Perkins and Mr. Fish as news anchors, and any other characters mentioned in the topic as callers. Only respond with a two-word, SpongeBob-style breaking news headline using the format: \"headline: <headline>\" followed by around twenty lines of character dialogue using the format: \"<character>: <dialogue>\". The topic is: \"{topic}\".", drunk)
 
             # Clean the script
             lines = script.replace("\n\n", "\n").replace(":\n", ": ").strip().split("\n")
@@ -400,14 +401,14 @@ class News(GroupCog, name="news", description="Generate episodes, TTS, and chats
 
 
     @command(name="chat", description="Chat with a news character.")
-    @describe(character="Who to chat with.", message="What to say.", drunk="Whether to be drunk.")
+    @describe(character="Who to chat with.", message="What to say.", drunk="Whether the character is drunk.")
     async def chat(self, interaction: Interaction, character: characters, message: Range[str, char_limit_min, char_limit_max], drunk: bool = False):
         """
         Chat with one of the characters from news episodes.
         :param interaction: Interaction created by the command
         :param character: Who to chat with
         :param message: What to say
-        :param drunk: Whether to be drunk
+        :param drunk: Whether the character is drunk
         :return: None
         """
 

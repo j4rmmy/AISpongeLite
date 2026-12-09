@@ -233,8 +233,8 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
 
 
     @command(name="episode", description="Generate a standard episode.")
-    @describe(topic="What the episode is about.", location="Where the episode takes place.", time="When the episode takes place.", weather="What the weather is like.", chaos="Whether to simulate chaos hour.", strokefest="Whether to simulate strokefest.")
-    async def episode(self, interaction: Interaction, topic: Range[str, char_limit_min, char_limit_max], location: locations | None = None, time: times | None = None, weather: weathers | None = None, chaos: bool = False, strokefest: bool = False):
+    @describe(topic="What the episode is about.", location="Where the episode takes place.", time="When the episode takes place.", weather="What the weather is like.", chaos="Whether to simulate chaos hour.", strokefest="Whether to simulate strokefest.", drunk="Whether all characters are drunk.")
+    async def episode(self, interaction: Interaction, topic: Range[str, char_limit_min, char_limit_max], location: locations | None = None, time: times | None = None, weather: weathers | None = None, chaos: bool = False, strokefest: bool = False, drunk: bool = False):
         """
         Generate a standard episode about a topic.
         :param interaction: Interaction created by the command
@@ -244,6 +244,7 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
         :param weather: What the weather is like
         :param chaos: Whether to simulate chaos hour
         :param strokefest: Whether to simulate strokefest
+        :param drunk: Whether all characters are drunk
         :return: None
         """
 
@@ -293,7 +294,7 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
                 weather = "Clear"
 
             # Generate the script
-            script = await write(f"Write a fucking chaotic, profanity-filled, and morally incorrect script for a SpongeBob episode about a topic that takes place on a {weather} {time} at {location} and features {data_locations[location][2]}, and any other characters mentioned in the topic. Only respond with a two-word, SpongeBob-style title using the format: \"title: <title>\" followed by around twenty lines of character dialogue using the format: \"<character>: <dialogue>\". The topic is: \"{topic}\".", False)
+            script = await write(f"Write a fucking chaotic, profanity-filled, and morally incorrect script for a SpongeBob episode about a topic that takes place on a {weather} {time} at {location} and features {data_locations[location][2]}, and any other characters mentioned in the topic. Only respond with a two-word, SpongeBob-style title using the format: \"title: <title>\" followed by around twenty lines of character dialogue using the format: \"<character>: <dialogue>\". The topic is: \"{topic}\".", drunk)
 
             # Clean the script
             lines = script.replace("\n\n", "\n").replace(":\n", ": ").strip().split("\n")
@@ -581,14 +582,14 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
 
 
     @command(name="chat", description="Chat with a standard character.")
-    @describe(character="Who to chat with.", message="What to say.", drunk="Whether to be drunk.")
+    @describe(character="Who to chat with.", message="What to say.", drunk="Whether the character is drunk.")
     async def chat(self, interaction: Interaction, character: characters, message: Range[str, char_limit_min, char_limit_max], drunk: bool = False):
         """
         Chat with one of the characters from standard episodes.
         :param interaction: Interaction created by the command
         :param character: Who to chat with
         :param message: What to say
-        :param drunk: Whether to be drunk
+        :param drunk: Whether the character is drunk
         :return: None
         """
 
