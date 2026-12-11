@@ -13,6 +13,7 @@ from discord import Embed, Interaction, File
 from discord.utils import escape_markdown
 from discord.ext.commands import GroupCog
 from discord.app_commands import Range, describe, command
+from owoify.owoify import uvuify
 from pydub import AudioSegment
 from pydub.effects import high_pass_filter, low_pass_filter
 from Pylette import extract_colors
@@ -233,8 +234,8 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
 
 
     @command(name="episode", description="Generate a standard episode.")
-    @describe(topic="What the episode is about.", location="Where the episode takes place.", time="When the episode takes place.", weather="What the weather is like.", chaos="Whether to simulate chaos hour.", strokefest="Whether to simulate strokefest.", drunk="Whether all characters are drunk.")
-    async def episode(self, interaction: Interaction, topic: Range[str, char_limit_min, char_limit_max], location: locations | None = None, time: times | None = None, weather: weathers | None = None, chaos: bool = False, strokefest: bool = False, drunk: bool = False):
+    @describe(topic="What the episode is about.", location="Where the episode takes place.", time="When the episode takes place.", weather="What the weather is like.", chaos="Whether to simulate chaos hour.", strokefest="Whether to simulate strokefest.", drunk="Whether all characters are drunk.", owo="Whether all characters speak in owo.")
+    async def episode(self, interaction: Interaction, topic: Range[str, char_limit_min, char_limit_max], location: locations | None = None, time: times | None = None, weather: weathers | None = None, chaos: bool = False, strokefest: bool = False, drunk: bool = False, owo: bool = False):
         """
         Generate a standard episode about a topic.
         :param interaction: Interaction created by the command
@@ -245,6 +246,7 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
         :param chaos: Whether to simulate chaos hour
         :param strokefest: Whether to simulate strokefest
         :param drunk: Whether all characters are drunk
+        :param owo: Whether all characters speak in owo
         :return: None
         """
 
@@ -409,6 +411,10 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
                 # Add line spacing unless a cutoff event occurs
                 if current_line[-1] not in "-–—":
                     combined = combined.append(silence_line, 0)
+
+                # Owoify line content if enabled
+                if owo:
+                    current_line = uvuify(current_line)
 
                 # Add the line to the output script
                 embed_output.add_field(name="", value=f"{self.bot.fetched_emojis[current_character.replace(' ', '').replace('.', '')]} ​ ​ ​ {escape_markdown(current_line)}", inline=False)
@@ -582,14 +588,15 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
 
 
     @command(name="chat", description="Chat with a standard character.")
-    @describe(character="Who to chat with.", message="What to say.", drunk="Whether the character is drunk.")
-    async def chat(self, interaction: Interaction, character: characters, message: Range[str, char_limit_min, char_limit_max], drunk: bool = False):
+    @describe(character="Who to chat with.", message="What to say.", drunk="Whether the character is drunk.", owo="Whether the character speaks in owo.")
+    async def chat(self, interaction: Interaction, character: characters, message: Range[str, char_limit_min, char_limit_max], drunk: bool = False, owo: bool = False):
         """
         Chat with one of the characters from standard episodes.
         :param interaction: Interaction created by the command
         :param character: Who to chat with
         :param message: What to say
         :param drunk: Whether the character is drunk
+        :param owo: Whether the character speaks in owo
         :return: None
         """
 
@@ -617,10 +624,14 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
 
             # Generate chat response
             response = await write(f"Write a response to a discord message as {character} from SpongeBob. Only respond with {character}'s brief response using the format: \"{character}: <response>\". The message from \"{interaction.user.display_name}\" says: \"{message}\".", drunk)
-            output = escape_markdown(sub(regex_actions, "", response.split(":", 1)[1].strip())[:char_limit_max].strip())
+            output = sub(regex_actions, "", response.split(":", 1)[1].strip())[:char_limit_max].strip()
+
+            # Owoify response content if enabled
+            if owo:
+                output = uvuify(output)
 
             # Show character's response
-            character_embed = Embed(description=output, color=data_characters[character]).set_author(name=character, icon_url=self.bot.fetched_emojis[character.replace(' ', '').replace('.', '')].url)
+            character_embed = Embed(description=escape_markdown(output), color=data_characters[character]).set_author(name=character, icon_url=self.bot.fetched_emojis[character.replace(' ', '').replace('.', '')].url)
             await interaction.edit_original_response(embeds=[user_embed, character_embed])
 
         # Generation failed
