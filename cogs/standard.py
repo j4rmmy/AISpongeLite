@@ -1,7 +1,5 @@
 """
-Standard episode type, based on AI Sponge Rehydrated standard topics.
-
-Written by Jeremy Noesen
+Standard commands, based on AI Sponge Rehydrated standard topics.
 """
 
 from asyncio import sleep
@@ -15,6 +13,7 @@ from discord import Embed, Interaction, File
 from discord.utils import escape_markdown
 from discord.ext.commands import GroupCog
 from discord.app_commands import Range, describe, command
+from owoify.owoify import uvuify
 from pydub import AudioSegment
 from pydub.effects import high_pass_filter, low_pass_filter
 from Pylette import extract_colors
@@ -26,7 +25,8 @@ logger = getLogger(__name__)
 
 # Reused embeds
 embed_failed = Embed(title="Generation Failed!", description="Edit your input, or try again later.", color=0xff0000)
-embed_not_permitted = Embed(title="Gain Access to AI Sponge Lite!", description="**[Purchase a subscription](https://www.patreon.com/cw/AISpongeLite/membership)** or boost this server to unlock **/standard** commands.", color=0x1849b0).set_image(url="attachment://banner.png")
+embed_incorrect_guild = Embed(title="Use More of AI Sponge Lite!", description="Join **[AI Sponge Rehydrated](https://discord.com/channels/1193757079501017228/1386682827394908220)** to use **/standard episode** and **/standard tts**.", color=0x1849b0).set_image(url="attachment://banner.png")
+embed_not_subscribed = Embed(title="Gain Access to AI Sponge Lite!", description="**[Purchase a subscription](https://www.patreon.com/cw/AISpongeLite/membership)** or boost this server to unlock **/standard** commands.", color=0x1849b0).set_image(url="attachment://banner.png")
 embed_delete_after = 30
 
 # Regex patterns for script modification
@@ -71,7 +71,8 @@ gain_random_neg = -5
 gain_random_pos = 5
 
 # Filter cutoffs
-cutoff_filter = 5000
+cutoff_megaphone = 4000
+cutoff_tv = 6000
 
 # Fade durations
 fade_ambiance = 500
@@ -93,7 +94,7 @@ music_rake_hornpipe = AudioSegment.from_wav("audio/music/rake_hornpipe.wav")
 music_seaweed = AudioSegment.from_wav("audio/music/seaweed.wav")
 music_hello_sailor_b = AudioSegment.from_wav("audio/music/hello_sailor_b.wav")
 music_drunken_sailor = AudioSegment.from_wav("audio/music/drunken_sailor.wav")
-music_stars_and_games = low_pass_filter(high_pass_filter(AudioSegment.from_wav("audio/music/stars_and_games.wav"), cutoff_filter), cutoff_filter)
+music_stars_and_games = low_pass_filter(high_pass_filter(AudioSegment.from_wav("audio/music/stars_and_games.wav"), cutoff_tv), cutoff_tv)
 music_comic_walk = AudioSegment.from_wav("audio/music/comic_walk.wav")
 music_gator = AudioSegment.from_wav("audio/music/gator.wav")
 music_rock_bottom = AudioSegment.from_wav("audio/music/rock_bottom.wav")
@@ -213,6 +214,9 @@ char_limit_max = 512
 line_limit_base = 1000
 line_limit_multiplier = 100
 
+# Audio file bitrate
+bitrate = "320k"
+
 
 class Standard(GroupCog, name="standard", description="Generate episodes, TTS, and chats based on standard topics."):
     """
@@ -230,8 +234,8 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
 
 
     @command(name="episode", description="Generate a standard episode.")
-    @describe(topic="What the episode is about.", location="Where the episode takes place.", time="When the episode takes place.", weather="What the weather is like.", chaos="Whether to simulate the chaos event.", strokefest="Whether to simulate the strokefest event.")
-    async def episode(self, interaction: Interaction, topic: Range[str, char_limit_min, char_limit_max], location: locations | None = None, time: times | None = None, weather: weathers | None = None, chaos: bool = False, strokefest: bool = False):
+    @describe(topic="What the episode is about.", location="Where the episode takes place.", time="When the episode takes place.", weather="What the weather is like.", chaos="Whether to simulate chaos hour.", strokefest="Whether to simulate strokefest.", drunk="Whether all characters are drunk.", owo="Whether all characters speak in owo.")
+    async def episode(self, interaction: Interaction, topic: Range[str, char_limit_min, char_limit_max], location: locations | None = None, time: times | None = None, weather: weathers | None = None, chaos: bool = False, strokefest: bool = False, drunk: bool = False, owo: bool = False):
         """
         Generate a standard episode about a topic.
         :param interaction: Interaction created by the command
@@ -239,14 +243,21 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
         :param location: Where the episode takes place
         :param time: When the episode takes place
         :param weather: What the weather is like
-        :param chaos: Whether to simulate the chaos event
-        :param strokefest: Whether to simulate the strokefest event
+        :param chaos: Whether to simulate chaos hour
+        :param strokefest: Whether to simulate strokefest
+        :param drunk: Whether all characters are drunk
+        :param owo: Whether all characters speak in owo
         :return: None
         """
 
+        # Check if command is run from another guild
+        if interaction.guild.id != self.bot.main_guild_id:
+            await interaction.response.send_message(embed=embed_incorrect_guild, file=File("image/profile/banner.png"), ephemeral=True, delete_after=embed_delete_after)
+            return
+
         # Check if user has access
-        if interaction.user.premium_since is None and interaction.user.id not in self.bot.permitted_discord_user_ids:
-            await interaction.response.send_message(embed=embed_not_permitted, file=File("image/profile/banner.png"), ephemeral=True, delete_after=embed_delete_after)
+        if interaction.user.premium_since is None and interaction.user.id not in self.bot.permitted_user_ids:
+            await interaction.response.send_message(embed=embed_not_subscribed, file=File("image/profile/banner.png"), ephemeral=True, delete_after=embed_delete_after)
             return
 
         # Start generation
@@ -285,7 +296,7 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
                 weather = "Clear"
 
             # Generate the script
-            script = await write(f"Write a fucking chaotic, profanity-filled, and morally incorrect script for a SpongeBob episode about a topic that takes place on a {weather} {time} at {location} and features {data_locations[location][2]}, and any other characters mentioned in the topic. Only respond with a two-word, SpongeBob-style title using the format: title: <title> followed by around twenty lines of character dialogue using the format: <character>: <dialogue>. The topic is: \"{topic}\".")
+            script = await write(f"Write a fucking chaotic, profanity-filled, and morally incorrect script for a SpongeBob episode about a topic that takes place on a {weather} {time} at {location} and features {data_locations[location][2]}, and any other characters mentioned in the topic. Only respond with a two-word, SpongeBob-style title using the format: \"title: <title>\" followed by around twenty lines of character dialogue using the format: \"<character>: <dialogue>\". The topic is: \"{topic}\".", drunk)
 
             # Clean the script
             lines = script.replace("\n\n", "\n").replace(":\n", ": ").strip().split("\n")
@@ -375,7 +386,7 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
                     if randrange(2) == 0 and any(keyword in current_line_casefold for keyword in sfx_triggered[sfx][1]):
                         if sfx == "megaphone":
                             sfx_positions[sfx].append(len(combined))
-                            seg = high_pass_filter(seg, cutoff_filter)
+                            seg = high_pass_filter(seg, cutoff_megaphone)
                         else:
                             sfx_positions[sfx].append(len(combined) + randrange(len(seg)))
                         break
@@ -400,6 +411,10 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
                 # Add line spacing unless a cutoff event occurs
                 if current_line[-1] not in "-–—":
                     combined = combined.append(silence_line, 0)
+
+                # Owoify line content if enabled
+                if owo:
+                    current_line = uvuify(current_line)
 
                 # Add the line to the output script
                 embed_output.add_field(name="", value=f"{self.bot.fetched_emojis[current_character.replace(' ', '').replace('.', '')]} ​ ​ ​ {escape_markdown(current_line)}", inline=False)
@@ -461,7 +476,7 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
 
             # Export the episode and send it
             with BytesIO() as output:
-                combined.export(output, "mp3", bitrate="320k")
+                combined.export(output, "mp3", bitrate=bitrate)
                 await interaction.edit_original_response(embed=embed_output, attachments=[
                     File(output, title_formatted.replace("/", "\\").replace("\n", " ") + ".mp3")])
 
@@ -473,12 +488,12 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
 
             # Show failed message
             with BytesIO() as output:
-                voice_failed.export(output, "wav")
-                await interaction.edit_original_response(embed=embed_failed, attachments=[File(output, "Failed.wav")])
+                voice_failed.apply_gain(gain_voice - voice_failed.dBFS).export(output, "mp3", bitrate=bitrate)
+                await interaction.edit_original_response(embed=embed_failed, attachments=[File(output, "Failed.mp3")])
 
 
     @command(name="tts", description="Make a standard character speak text.")
-    @describe(character="Who should speak.", text="What should be said.", megaphone="Whether to speak through a megaphone.", loud="Whether to speak loudly.", limit="Whether to limit speaking time.", strokefest="Whether to simulate the strokefest event.")
+    @describe(character="Who should speak.", text="What should be said.", megaphone="Whether to speak through a megaphone.", loud="Whether to speak loudly.", limit="Whether to limit speaking time (disabled during strokefest).", strokefest="Whether to simulate strokefest.")
     async def tts(self, interaction: Interaction, character: characters, text: Range[str, char_limit_min, char_limit_max], megaphone: bool = False, loud: bool = False, limit: bool = False, strokefest: bool = False):
         """
         Make a character from standard episodes speak text using text-to-speech.
@@ -487,14 +502,19 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
         :param text: What should be said
         :param megaphone: Whether to speak through a megaphone
         :param loud: Whether to speak loudly
-        :param limit: Whether to limit speaking time
-        :param strokefest: Whether to simulate the strokefest event
+        :param limit: Whether to limit speaking time (disabled during strokefest)
+        :param strokefest: Whether to simulate strokefest
         :return: None
         """
 
+        # Check if command is run from another guild
+        if interaction.guild.id != self.bot.main_guild_id:
+            await interaction.response.send_message(embed=embed_incorrect_guild, file=File("image/profile/banner.png"), ephemeral=True, delete_after=embed_delete_after)
+            return
+
         # Check if user has access
-        if interaction.user.premium_since is None and interaction.user.id not in self.bot.permitted_discord_user_ids:
-            await interaction.response.send_message(embed=embed_not_permitted, file=File("image/profile/banner.png"), ephemeral=True, delete_after=embed_delete_after)
+        if interaction.user.premium_since is None and interaction.user.id not in self.bot.permitted_user_ids:
+            await interaction.response.send_message(embed=embed_not_subscribed, file=File("image/profile/banner.png"), ephemeral=True, delete_after=embed_delete_after)
             return
 
         # Start generation
@@ -525,7 +545,7 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
 
             # Apply megaphone filter
             if megaphone:
-                seg = high_pass_filter(seg, cutoff_filter)
+                seg = high_pass_filter(seg, cutoff_megaphone)
 
             # Apply gain
             if loud:
@@ -551,9 +571,9 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
 
             # Export and send the file
             with BytesIO() as output:
-                seg.export(output, "wav")
+                seg.export(output, "mp3", bitrate=bitrate)
                 await interaction.edit_original_response(embeds=[transcript_embed], attachments=[
-                    File(output, character + ": " + text.replace("/", "\\").replace("\n", " ") + ".wav")])
+                    File(output, character + ": " + text.replace("/", "\\").replace("\n", " ") + ".mp3")])
 
         # Generation failed
         except Exception as exception:
@@ -563,24 +583,26 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
 
             # Show failed message
             with BytesIO() as output:
-                voice_failed.export(output, "wav")
-                await interaction.edit_original_response(embed=embed_failed, attachments=[File(output, "Failed.wav")])
+                voice_failed.apply_gain(gain_voice - voice_failed.dBFS).export(output, "mp3", bitrate=bitrate)
+                await interaction.edit_original_response(embed=embed_failed, attachments=[File(output, "Failed.mp3")])
 
 
     @command(name="chat", description="Chat with a standard character.")
-    @describe(character="Who to chat with.", message="What to say to them.")
-    async def chat(self, interaction: Interaction, character: characters, message: Range[str, char_limit_min, char_limit_max]):
+    @describe(character="Who to chat with.", message="What to say.", drunk="Whether the character is drunk.", owo="Whether the character speaks in owo.")
+    async def chat(self, interaction: Interaction, character: characters, message: Range[str, char_limit_min, char_limit_max], drunk: bool = False, owo: bool = False):
         """
         Chat with one of the characters from standard episodes.
         :param interaction: Interaction created by the command
         :param character: Who to chat with
-        :param message: What to say to them
+        :param message: What to say
+        :param drunk: Whether the character is drunk
+        :param owo: Whether the character speaks in owo
         :return: None
         """
 
         # Check if user has access
-        if interaction.user.premium_since is None and interaction.user.id not in self.bot.permitted_discord_user_ids:
-            await interaction.response.send_message(embed=embed_not_permitted, file=File("image/profile/banner.png"), ephemeral=True, delete_after=embed_delete_after)
+        if interaction.user.premium_since is None and interaction.user.id not in self.bot.permitted_user_ids:
+            await interaction.response.send_message(embed=embed_not_subscribed, file=File("image/profile/banner.png"), ephemeral=True, delete_after=embed_delete_after)
             return
 
         # Start generation
@@ -601,11 +623,15 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
             await interaction.edit_original_response(embeds=[user_embed, typing_embed])
 
             # Generate chat response
-            response = await write(f"Write a response to a discord message as {character} from SpongeBob. Only respond with {character}'s response using the format: {character}: <response>. The message from \"{interaction.user.display_name}\" says: \"{message}\".")
-            output = escape_markdown(sub(regex_actions, "", response.split(":", 1)[1].strip())[:char_limit_max].strip())
+            response = await write(f"Write a response to a discord message as {character} from SpongeBob. Only respond with {character}'s brief response using the format: \"{character}: <response>\". The message from \"{interaction.user.display_name}\" says: \"{message}\".", drunk)
+            output = sub(regex_actions, "", response.split(":", 1)[1].strip())[:char_limit_max].strip()
+
+            # Owoify response content if enabled
+            if owo:
+                output = uvuify(output)
 
             # Show character's response
-            character_embed = Embed(description=output, color=data_characters[character]).set_author(name=character, icon_url=self.bot.fetched_emojis[character.replace(' ', '').replace('.', '')].url)
+            character_embed = Embed(description=escape_markdown(output), color=data_characters[character]).set_author(name=character, icon_url=self.bot.fetched_emojis[character.replace(' ', '').replace('.', '')].url)
             await interaction.edit_original_response(embeds=[user_embed, character_embed])
 
         # Generation failed
@@ -616,8 +642,8 @@ class Standard(GroupCog, name="standard", description="Generate episodes, TTS, a
 
             # Show failed message
             with BytesIO() as output:
-                voice_failed.export(output, "wav")
-                await interaction.edit_original_response(embed=embed_failed, attachments=[File(output, "Failed.wav")])
+                voice_failed.apply_gain(gain_voice - voice_failed.dBFS).export(output, "mp3", bitrate=bitrate)
+                await interaction.edit_original_response(embed=embed_failed, attachments=[File(output, "Failed.mp3")])
 
 
 async def setup(bot):

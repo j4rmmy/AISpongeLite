@@ -1,7 +1,5 @@
 """
-News episode type, based on AI Sponge Rehydrated news topics.
-
-Written by Jeremy Noesen
+News commands, based on AI Sponge Rehydrated news topics.
 """
 
 from asyncio import sleep
@@ -15,6 +13,7 @@ from discord import Embed, Interaction, File
 from discord.utils import escape_markdown
 from discord.ext.commands import GroupCog
 from discord.app_commands import Range, describe, command
+from owoify.owoify import uvuify
 from pydub import AudioSegment
 from pydub.effects import high_pass_filter
 from Pylette import extract_colors
@@ -26,7 +25,8 @@ logger = getLogger(__name__)
 
 # Reused embeds
 embed_failed = Embed(title="Generation Failed!", description="Edit your input, or try again later.", color=0xff0000)
-embed_not_permitted = Embed(title="Gain Access to AI Sponge Lite!", description="**[Purchase a subscription](https://www.patreon.com/cw/AISpongeLite/membership)** to unlock **/news** commands.", color=0x1849b0).set_image(url="attachment://banner.png")
+embed_incorrect_guild = Embed(title="Use More of AI Sponge Lite!", description="Join **[AI Sponge Rehydrated](https://discord.com/channels/1193757079501017228/1386682827394908220)** to use **/news episode** and **/news tts**.", color=0x1849b0).set_image(url="attachment://banner.png")
+embed_not_subscribed = Embed(title="Gain Access to AI Sponge Lite!", description="**[Purchase a subscription](https://www.patreon.com/cw/AISpongeLite/membership)** to unlock **/news** commands.", color=0x1849b0).set_image(url="attachment://banner.png")
 embed_delete_after = 30
 
 # Regex patterns for script modification
@@ -68,7 +68,7 @@ gain_random_neg = -5
 gain_random_pos = 5
 
 # Filter cutoffs
-cutoff_filter = 5000
+cutoff_phone = 6000
 
 # Music audio segment
 music_just_breaking_softer = AudioSegment.from_mp3("audio/music/just_breaking_softer.mp3")
@@ -121,6 +121,9 @@ char_limit_max = 512
 line_limit_base = 1000
 line_limit_multiplier = 100
 
+# Audio file bitrate
+bitrate = "320k"
+
 
 class News(GroupCog, name="news", description="Generate episodes, TTS, and chats based on news topics."):
     """
@@ -138,20 +141,27 @@ class News(GroupCog, name="news", description="Generate episodes, TTS, and chats
 
 
     @command(name="episode", description="Generate a news episode.")
-    @describe(topic="What the episode is about.", chaos="Whether to simulate the chaos event.", strokefest="Whether to simulate the strokefest event.")
-    async def episode(self, interaction: Interaction, topic: Range[str, char_limit_min, char_limit_max], chaos: bool = False, strokefest: bool = False):
+    @describe(topic="What the episode is about.", chaos="Whether to simulate chaos hour.", strokefest="Whether to simulate strokefest.", drunk="Whether all characters are drunk.", owo="Whether all characters speak in owo.")
+    async def episode(self, interaction: Interaction, topic: Range[str, char_limit_min, char_limit_max], chaos: bool = False, strokefest: bool = False, drunk: bool = False, owo: bool = False):
         """
         Generate a news episode about a topic.
         :param interaction: Interaction created by the command
         :param topic: What the episode is about
-        :param chaos: Whether to simulate the chaos event
-        :param strokefest: Whether to simulate the strokefest event
+        :param chaos: Whether to simulate chaos hour
+        :param strokefest: Whether to simulate strokefest
+        :param drunk: Whether all characters are drunk
+        :param owo: Whether all characters speak in owo
         :return: None
         """
 
+        # Check if command is run from another guild
+        if interaction.guild.id != self.bot.main_guild_id:
+            await interaction.response.send_message(embed=embed_incorrect_guild, file=File("image/profile/banner.png"), ephemeral=True, delete_after=embed_delete_after)
+            return
+
         # Check if user has access
-        if interaction.user.id not in self.bot.permitted_discord_user_ids:
-            await interaction.response.send_message(embed=embed_not_permitted, file=File("image/profile/banner.png"), ephemeral=True, delete_after=embed_delete_after)
+        if interaction.user.id not in self.bot.permitted_user_ids:
+            await interaction.response.send_message(embed=embed_not_subscribed, file=File("image/profile/banner.png"), ephemeral=True, delete_after=embed_delete_after)
             return
 
         # Start generation
@@ -167,7 +177,7 @@ class News(GroupCog, name="news", description="Generate episodes, TTS, and chats
             await self.bot.logging_channel.send(embed=Embed(description=f"```{topic_display}```\n{interaction.user.mention}"))
 
             # Generate the script
-            script = await write(f"Write a fucking chaotic, profanity-filled, and morally incorrect script for a Bikini Bottom news report about a topic that is broadcasted live from the Bikini Bottom News Studio and features Perch Perkins and Mr. Fish as news anchors, and any other characters mentioned in the topic as callers. Only respond with a two-word, SpongeBob-style breaking news headline using the format: headline: <headline> followed by around twenty lines of character dialogue using the format: <character>: <dialogue>. The topic is: \"{topic}\".")
+            script = await write(f"Write a fucking chaotic, profanity-filled, and morally incorrect script for a Bikini Bottom news report about a topic that is broadcasted live from the Bikini Bottom News Studio and features Perch Perkins and Mr. Fish as news anchors, and any other characters mentioned in the topic as callers. Only respond with a two-word, SpongeBob-style breaking news headline using the format: \"headline: <headline>\" followed by around twenty lines of character dialogue using the format: \"<character>: <dialogue>\". The topic is: \"{topic}\".", drunk)
 
             # Clean the script
             lines = script.replace("\n\n", "\n").replace(":\n", ": ").strip().split("\n")
@@ -251,7 +261,7 @@ class News(GroupCog, name="news", description="Generate episodes, TTS, and chats
 
                 # Apply phone filter for callers
                 if current_character not in ["Perch Perkins", "Mr. Fish"]:
-                    seg = high_pass_filter(seg, cutoff_filter)
+                    seg = high_pass_filter(seg, cutoff_phone)
                     combined = combined.append(silence_phone, 0)
 
                 # Apply gain
@@ -267,6 +277,10 @@ class News(GroupCog, name="news", description="Generate episodes, TTS, and chats
                 # Add line spacing unless a cutoff event occurs
                 if current_line[-1] not in "-–—":
                     combined = combined.append(silence_line, 0)
+
+                # Owoify line content if enabled
+                if owo:
+                    current_line = uvuify(current_line)
 
                 # Add the line to the output script
                 embed_output.add_field(name="", value=f"{self.bot.fetched_emojis[current_character.replace(' ', '').replace('.', '')]} ​ ​ ​ {escape_markdown(current_line)}", inline=False)
@@ -297,7 +311,7 @@ class News(GroupCog, name="news", description="Generate episodes, TTS, and chats
 
             # Export the episode and send it
             with BytesIO() as output:
-                combined.export(output, "mp3", bitrate="320k")
+                combined.export(output, "mp3", bitrate=bitrate)
                 await interaction.edit_original_response(embed=embed_output, attachments=[
                     File(output, title_formatted.replace("/", "\\").replace("\n", " ") + ".mp3")])
 
@@ -309,26 +323,31 @@ class News(GroupCog, name="news", description="Generate episodes, TTS, and chats
 
             # Show failed message
             with BytesIO() as output:
-                voice_failed.export(output, "wav")
-                await interaction.edit_original_response(embed=embed_failed, attachments=[File(output, "Failed.wav")])
+                voice_failed.apply_gain(gain_voice - voice_failed.dBFS).export(output, "mp3", bitrate=bitrate)
+                await interaction.edit_original_response(embed=embed_failed, attachments=[File(output, "Failed.mp3")])
 
 
     @command(name="tts", description="Make a news character speak text.")
-    @describe(character="Who should speak.", text="What should be said.", limit="Whether to limit speaking time.", strokefest="Whether to simulate the strokefest event.")
+    @describe(character="Who should speak.", text="What should be said.", limit="Whether to limit speaking time (disabled during strokefest).", strokefest="Whether to simulate strokefest.")
     async def tts(self, interaction: Interaction, character: characters, text: Range[str, char_limit_min, char_limit_max], limit: bool = False, strokefest: bool = False):
         """
         Make a character from news episodes speak text using text-to-speech.
         :param interaction: Interaction created by the command
         :param character: Who should speak
         :param text: What should be said
-        :param limit: Whether to limit speaking time
-        :param strokefest: Whether to simulate the strokefest event
+        :param limit: Whether to limit speaking time (disabled during strokefest)
+        :param strokefest: Whether to simulate strokefest
         :return: None
         """
 
+        # Check if command is run from another guild
+        if interaction.guild.id != self.bot.main_guild_id:
+            await interaction.response.send_message(embed=embed_incorrect_guild, file=File("image/profile/banner.png"), ephemeral=True, delete_after=embed_delete_after)
+            return
+
         # Check if user has access
-        if interaction.user.id not in self.bot.permitted_discord_user_ids:
-            await interaction.response.send_message(embed=embed_not_permitted, file=File("image/profile/banner.png"), ephemeral=True, delete_after=embed_delete_after)
+        if interaction.user.id not in self.bot.permitted_user_ids:
+            await interaction.response.send_message(embed=embed_not_subscribed, file=File("image/profile/banner.png"), ephemeral=True, delete_after=embed_delete_after)
             return
 
         # Start generation
@@ -359,7 +378,7 @@ class News(GroupCog, name="news", description="Generate episodes, TTS, and chats
 
             # Apply phone to callers
             if character not in ["Perch Perkins", "Mr. Fish"]:
-                seg = high_pass_filter(seg, cutoff_filter)
+                seg = high_pass_filter(seg, cutoff_phone)
                 seg = silence_phone.append(seg, 0)
 
             # Apply gain
@@ -371,9 +390,9 @@ class News(GroupCog, name="news", description="Generate episodes, TTS, and chats
 
             # Export and send the file
             with BytesIO() as output:
-                seg.export(output, "wav")
+                seg.export(output, "mp3", bitrate=bitrate)
                 await interaction.edit_original_response(embeds=[transcript_embed], attachments=[
-                    File(output, character + ": " + text.replace("/", "\\").replace("\n", " ") + ".wav")])
+                    File(output, character + ": " + text.replace("/", "\\").replace("\n", " ") + ".mp3")])
 
         # Generation failed
         except Exception as exception:
@@ -383,24 +402,26 @@ class News(GroupCog, name="news", description="Generate episodes, TTS, and chats
 
             # Show failed message
             with BytesIO() as output:
-                voice_failed.export(output, "wav")
-                await interaction.edit_original_response(embed=embed_failed, attachments=[File(output, "Failed.wav")])
+                voice_failed.apply_gain(gain_voice - voice_failed.dBFS).export(output, "mp3", bitrate=bitrate)
+                await interaction.edit_original_response(embed=embed_failed, attachments=[File(output, "Failed.mp3")])
 
 
     @command(name="chat", description="Chat with a news character.")
-    @describe(character="Who to chat with.", message="What to say to them.")
-    async def chat(self, interaction: Interaction, character: characters, message: Range[str, char_limit_min, char_limit_max]):
+    @describe(character="Who to chat with.", message="What to say.", drunk="Whether the character is drunk.", owo="Whether the character speaks in owo.")
+    async def chat(self, interaction: Interaction, character: characters, message: Range[str, char_limit_min, char_limit_max], drunk: bool = False, owo: bool = False):
         """
         Chat with one of the characters from news episodes.
         :param interaction: Interaction created by the command
         :param character: Who to chat with
-        :param message: What to say to them
+        :param message: What to say
+        :param drunk: Whether the character is drunk
+        :param owo: Whether the character speaks in owo
         :return: None
         """
 
         # Check if user has access
-        if interaction.user.id not in self.bot.permitted_discord_user_ids:
-            await interaction.response.send_message(embed=embed_not_permitted, file=File("image/profile/banner.png"), ephemeral=True, delete_after=embed_delete_after)
+        if interaction.user.id not in self.bot.permitted_user_ids:
+            await interaction.response.send_message(embed=embed_not_subscribed, file=File("image/profile/banner.png"), ephemeral=True, delete_after=embed_delete_after)
             return
 
         # Start generation
@@ -421,11 +442,15 @@ class News(GroupCog, name="news", description="Generate episodes, TTS, and chats
             await interaction.edit_original_response(embeds=[user_embed, typing_embed])
 
             # Generate chat response
-            response = await write(f"Write a response to a news interview question as {character} from SpongeBob. Only respond with {character}'s response using the format: {character}: <response>. The question from \"{interaction.user.display_name}\" says: \"{message}\".")
-            output = escape_markdown(sub(regex_actions, "", response.split(":", 1)[1].strip())[:char_limit_max].strip())
+            response = await write(f"Write a response to a news interview question as {character} from SpongeBob. Only respond with {character}'s brief response using the format: \"{character}: <response>\". The question from \"{interaction.user.display_name}\" says: \"{message}\".", drunk)
+            output = sub(regex_actions, "", response.split(":", 1)[1].strip())[:char_limit_max].strip()
+
+            # Owoify response content if enabled
+            if owo:
+                output = uvuify(output)
 
             # Show character's response
-            character_embed = Embed(description=output, color=data_characters[character]).set_author(name=character, icon_url=self.bot.fetched_emojis[character.replace(' ', '').replace('.', '')].url)
+            character_embed = Embed(description=escape_markdown(output), color=data_characters[character]).set_author(name=character, icon_url=self.bot.fetched_emojis[character.replace(' ', '').replace('.', '')].url)
             await interaction.edit_original_response(embeds=[user_embed, character_embed])
 
         # Generation failed
@@ -436,8 +461,8 @@ class News(GroupCog, name="news", description="Generate episodes, TTS, and chats
 
             # Show failed message
             with BytesIO() as output:
-                voice_failed.export(output, "wav")
-                await interaction.edit_original_response(embed=embed_failed, attachments=[File(output, "Failed.wav")])
+                voice_failed.apply_gain(gain_voice - voice_failed.dBFS).export(output, "mp3", bitrate=bitrate)
+                await interaction.edit_original_response(embed=embed_failed, attachments=[File(output, "Failed.mp3")])
 
 
 async def setup(bot):

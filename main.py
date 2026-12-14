@@ -1,8 +1,5 @@
 """
-AI Sponge Lite is a Discord bot that generates parody AI Sponge audio episodes, chats, and TTS inspired by
-[AI Sponge Rehydrated](https://aisponge.riskivr.com/).
-
-Written by Jeremy Noesen
+AI Sponge Lite is a Discord bot that generates parody, audio-only SpongeBob episodes, TTS, and chats inspired by AI Sponge Rehydrated.
 """
 
 from logging import getLogger
@@ -23,7 +20,8 @@ load_dotenv(override=True)
 cogs = [
     "cogs.access",
     "cogs.standard",
-    "cogs.news"
+    "cogs.news",
+    "cogs.og"
 ]
 
 
@@ -38,10 +36,11 @@ class AISpongeLite(Bot):
         Initialize the bot with command prefix, intents, and allowed contexts
         """
 
-        super().__init__(command_prefix="/", intents=Intents.default(), allowed_installs=AppInstallationType(guild=True, user=False), allowed_contexts=AppCommandContext(guild=True, dm_channel=False, private_channel=True), activity=Game("4.3.2"))
+        super().__init__(command_prefix="/", intents=Intents.default(), allowed_installs=AppInstallationType(guild=True, user=False), allowed_contexts=AppCommandContext(guild=True, dm_channel=False, private_channel=True), activity=Game("5.0.0"))
 
         # Initialize variables used throughout the bot
-        self.permitted_discord_user_ids = {int(x) for x in str(getenv("DISCORD_ADMIN_USER_IDS")).split(",")}
+        self.permitted_user_ids = {int(x) for x in str(getenv("DISCORD_ADMIN_USER_IDS")).split(",")}
+        self.main_guild_id = int(str(getenv("DISCORD_MAIN_GUILD_ID")))
         self.fetched_emojis = {}
         self.logging_channel = None
 
