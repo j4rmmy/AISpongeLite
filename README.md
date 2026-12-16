@@ -5,7 +5,7 @@
 ## About
 
 AI Sponge Lite is a Discord bot that generates parody, audio-only SpongeBob episodes, TTS, and chats inspired by
-[AI Sponge Rehydrated](https://aisponge.riskivr.com/).
+[AI Sponge Rehydrated](https://aisponge.net/).
 
 *This project depends on the private, closed-source text-to-speech server used by AI Sponge Rehydrated. It is not
 possible to run this project yourself.*
