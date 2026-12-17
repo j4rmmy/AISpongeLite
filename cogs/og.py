@@ -297,10 +297,6 @@ class OG(GroupCog, name="og", description="Generate episodes, TTS, and chats bas
             # Show final generating message
             await interaction.edit_original_response(embed=Embed(description=f"```{topic_display}```\n-# {self.bot.fetched_emojis['Processing']} ​ ​ ​ Mixing audio..."))
 
-            # Add random SFX to the episode
-            for sfx in choices(list(sfx_random.keys()), list(sfx_random.values()), k=ceil(min(line_count, 25) / 5)):
-                combined = combined.overlay(sfx.apply_gain(gain_sfx - sfx.dBFS), randrange(len(combined)))
-
             # Add the transition SFX to the beginning of the episode
             combined = transition.append(silence_intro).append(combined, 0)
 
@@ -309,6 +305,10 @@ class OG(GroupCog, name="og", description="Generate episodes, TTS, and chats bas
             while len(music_loop) < len(combined):
                 music_loop = music_loop.append(music_closing_theme, 0)
             combined = combined.overlay(music_loop)
+
+            # Add random SFX to the episode
+            for sfx in choices(list(sfx_random.keys()), list(sfx_random.values()), k=ceil(min(line_count, 25) / 5)):
+                combined = combined.overlay(sfx.apply_gain(gain_sfx - sfx.dBFS), randrange(len(combined)))
 
             # Apply audio filter to episode
             combined = high_pass_filter(combined, cutoff_filter)
