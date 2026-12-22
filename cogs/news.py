@@ -328,8 +328,8 @@ class News(GroupCog, name="news", description="Generate episodes, TTS, and chats
 
 
     @command(name="tts", description="Make a news character speak text.")
-    @describe(character="Who should speak.", text="What should be said.", limit="Whether to limit speaking time (disabled during strokefest).", strokefest="Whether to simulate strokefest.")
-    async def tts(self, interaction: Interaction, character: characters, text: Range[str, char_limit_min, char_limit_max], limit: bool = False, strokefest: bool = False):
+    @describe(character="Who should speak.", text="What should be said.", limit="Whether to limit speaking time (disabled during strokefest).", strokefest="Whether to simulate strokefest.", owo="Whether to speak in owo.")
+    async def tts(self, interaction: Interaction, character: characters, text: Range[str, char_limit_min, char_limit_max], limit: bool = False, strokefest: bool = False, owo: bool = False):
         """
         Make a character from news episodes speak text using text-to-speech.
         :param interaction: Interaction created by the command
@@ -337,6 +337,7 @@ class News(GroupCog, name="news", description="Generate episodes, TTS, and chats
         :param text: What should be said
         :param limit: Whether to limit speaking time (disabled during strokefest)
         :param strokefest: Whether to simulate strokefest
+        :param owo: Whether to speak in owo
         :return: None
         """
 
@@ -353,13 +354,18 @@ class News(GroupCog, name="news", description="Generate episodes, TTS, and chats
         # Start generation
         try:
 
+            # Owoify text if enabled
+            log_text = text
+            if owo:
+                text = uvuify(text)
+
             # Show transcript and recording indicator
             recording_embed = Embed(description=f"-# {self.bot.fetched_emojis['Processing']} ​ ​ ​ **{character}** is recording...")
             transcript_embed = Embed(color=data_characters[character], description=escape_markdown(text)).set_author(name=character, icon_url=self.bot.fetched_emojis[character.replace(' ', '').replace('.', '')].url)
             await interaction.response.send_message(embeds=[recording_embed, transcript_embed])
 
             # Log the interaction
-            await self.bot.logging_channel.send(embed=Embed(description=f"```{text}```\n{interaction.user.mention}"))
+            await self.bot.logging_channel.send(embed=Embed(description=f"```{log_text}```\n{interaction.user.mention}"))
 
             # Speak text using voice files for DoodleBob
             if character == "DoodleBob":
