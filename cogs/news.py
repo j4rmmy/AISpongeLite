@@ -218,6 +218,10 @@ class News(GroupCog, name="news", description="Generate episodes, TTS, and chats
                     line_count -= 1
                     continue
 
+                # Owoify line content if enabled
+                if owo:
+                    current_line = uvuify(current_line)
+
                 # Get the character
                 current_character = ""
                 string_casefold = line_parts[0].casefold()
@@ -277,10 +281,6 @@ class News(GroupCog, name="news", description="Generate episodes, TTS, and chats
                 # Add line spacing unless a cutoff event occurs
                 if current_line[-1] not in "-–—":
                     combined = combined.append(silence_line, 0)
-
-                # Owoify line content if enabled
-                if owo:
-                    current_line = uvuify(current_line)
 
                 # Add the line to the output script
                 embed_output.add_field(name="", value=f"{self.bot.fetched_emojis[current_character.replace(' ', '').replace('.', '')]} ​ ​ ​ {escape_markdown(current_line)}", inline=False)
