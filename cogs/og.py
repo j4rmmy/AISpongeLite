@@ -159,15 +159,13 @@ class OG(GroupCog, name="og", description="Generate episodes, TTS, and chats bas
 
                 # Song topic prompt modifications
                 song_prompt = f" {singer}'s singing must only occur once on its own line, which must be replaced with: \"{singer}: *sings*\"."
-                length_prompt = "five"
 
             # Leave prompt alone for normal topics
             else:
                 song_prompt = ""
-                length_prompt = "ten"
 
             # Generate the script
-            script = await write(f"Write a script for a SpongeBob episode about a topic. Only respond with around {length_prompt} lines of character dialogue using the format: \"<character>: <dialogue>\". The topic is: \"{topic}\".{song_prompt}", False)
+            script = await write(f"Write a script for a SpongeBob episode about a topic. Only respond with around ten lines of character dialogue using the format: \"<character>: <dialogue>\". The topic is: \"{topic}\".{song_prompt}", False)
 
             # Clean the script
             lines = script.replace("\n\n", "\n").replace(":\n", ": ").strip().split("\n")
