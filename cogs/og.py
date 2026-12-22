@@ -54,7 +54,7 @@ gain_voice_quiet = -30
 volumes = Literal["Normal", "Loud", "Quiet"]
 
 # Filter cutoffs
-cutoff_filter = 500
+cutoff_filter = 250
 
 # Music audio segments
 music_closing_theme = AudioSegment.from_wav("audio/music/closing_theme.wav")[:-3000]
@@ -86,7 +86,7 @@ char_limit_min = 1
 char_limit_max = 512
 
 # Audio file bitrate
-bitrate = "80k"
+bitrate = "128k"
 
 
 class OG(GroupCog, name="og", description="Generate episodes, TTS, and chats based on OG topics."):
