@@ -5,7 +5,7 @@ Module that uses OpenRouter for text generation.
 from os import getenv
 from openrouter import OpenRouter
 
-# Log in to OpenRoter
+# Log in to OpenRouter
 openrouter = OpenRouter(api_key=getenv("OPENROUTER_API_KEY"))
 
 
